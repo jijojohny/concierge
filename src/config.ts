@@ -1,4 +1,4 @@
-import { type Address } from "viem";
+import { type Address, type Hex } from "viem";
 
 export interface ConciergeConfig {
   arbitrumRpcUrl: string;
@@ -13,6 +13,8 @@ export interface ConciergeConfig {
   weightPrice: number;
   identityRegistry: Address;
   reputationRegistry: Address;
+  serverPrivateKey: Hex | null;
+  pinataJwt: string | null;
 }
 
 const DEFAULTS = {
@@ -80,5 +82,7 @@ export function loadConfig(): ConciergeConfig {
       "REPUTATION_REGISTRY",
       DEFAULTS.reputationRegistry,
     ) as Address),
+    serverPrivateKey: (process.env.SERVER_PRIVATE_KEY as Hex) || null,
+    pinataJwt: process.env.PINATA_JWT || null,
   };
 }

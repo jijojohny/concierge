@@ -27,6 +27,8 @@ const mockConfig: ConciergeConfig = {
   weightPrice: 0.15,
   identityRegistry: "0x8004A169FB4a3325136EB29fA0ceB6D2e539a432",
   reputationRegistry: "0x8004BAa17C55a88189AE136b182e5fdA19dE9b63",
+  serverPrivateKey: null,
+  pinataJwt: null,
 };
 
 describe("embedder", () => {
