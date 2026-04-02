@@ -282,7 +282,7 @@ const PORT = Number(process.env.PORT) || 3000;
 const listener = startEventListener(config, vectorStore);
 console.log(`[concierge] Arbitrum event listener started`);
 
-serve({ fetch: app.fetch, port: PORT }, () => {
+serve({ fetch: app.fetch, port: PORT, hostname: "0.0.0.0" }, () => {
   console.log(`[concierge] Server running at http://localhost:${PORT}`);
   console.log(`
   Endpoints:
