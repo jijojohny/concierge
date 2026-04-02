@@ -16,15 +16,19 @@
   "author": "",
   "license": "MIT",
   "scripts": {
+    "start": "tsx src/server.ts",
+    "dev": "tsx watch src/server.ts",
     "build": "tsc",
     "cli": "tsx src/cli.ts",
     "test": "vitest run",
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@hono/node-server": "^1.19.12",
     "@pinecone-database/pinecone": "^7.1.0",
     "@sinclair/typebox": "^0.34.48",
     "dotenv": "^17.3.1",
+    "hono": "^4.12.9",
     "openai": "^4.85.0",
     "viem": "^2.23.0"
   },
