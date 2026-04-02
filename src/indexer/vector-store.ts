@@ -1,4 +1,4 @@
-import { Pinecone, type Index } from "@pinecone-database/pinecone";
+import { Pinecone, type Index, type RecordMetadata } from "@pinecone-database/pinecone";
 import type { ConciergeConfig } from "../config.js";
 import type { AgentVectorMetadata } from "../types/pinecone-metadata.js";
 
@@ -30,17 +30,19 @@ export function createVectorStore(config: ConciergeConfig): VectorStore {
 
   return {
     async upsert(record: VectorRecord): Promise<void> {
-      await index.upsert([
-        {
-          id: record.id,
-          values: record.values,
-          metadata: record.metadata as unknown as Record<string, unknown>,
-        },
-      ]);
+      await index.upsert({
+        records: [
+          {
+            id: record.id,
+            values: record.values,
+            metadata: record.metadata as unknown as RecordMetadata,
+          },
+        ],
+      });
     },
 
     async remove(id: string): Promise<void> {
-      await index.deleteOne(id);
+      await index.deleteOne({ id });
     },
 
     async query(

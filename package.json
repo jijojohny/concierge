@@ -4,21 +4,32 @@
   "description": "Semantic Agent Discovery and Reputation Aggregator — the DNS and Yelp of the Arbitrum machine economy",
   "type": "module",
   "main": "src/index.ts",
-  "keywords": ["openclaw", "plugin", "ai", "gateway", "arbitrum", "erc-8004", "agent-discovery"],
+  "keywords": [
+    "openclaw",
+    "plugin",
+    "ai",
+    "gateway",
+    "arbitrum",
+    "erc-8004",
+    "agent-discovery"
+  ],
   "author": "",
   "license": "MIT",
   "scripts": {
     "build": "tsc",
+    "cli": "tsx src/cli.ts",
     "test": "vitest run",
     "test:watch": "vitest"
   },
   "dependencies": {
     "@pinecone-database/pinecone": "^7.1.0",
     "@sinclair/typebox": "^0.34.48",
+    "dotenv": "^17.3.1",
     "openai": "^4.85.0",
     "viem": "^2.23.0"
   },
   "devDependencies": {
+    "tsx": "^4.21.0",
     "typescript": "^5.7.0",
     "vitest": "^3.1.0"
   },
@@ -26,7 +37,9 @@
     "openclaw": ">=2026.2.0"
   },
   "openclaw": {
-    "extensions": ["./src/index.ts"],
+    "extensions": [
+      "./src/index.ts"
+    ],
     "compat": {
       "pluginApi": ">=2026.3.24-beta.2"
     }
