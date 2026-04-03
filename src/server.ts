@@ -18,6 +18,14 @@ import {
 } from "./registration/register-agent.js";
 import { executeHandoff } from "./handoff/execute-handoff.js";
 import type { HandoffRequest } from "./types/handoff.js";
+import { runBulkSync, getSyncProgress } from "./indexer/bulk-sync.js";
+import { getAllCategories } from "./indexer/category-classifier.js";
+import {
+  startHealthChecker,
+  stopHealthChecker,
+  getAgentHealth,
+  getOfflineAgents,
+} from "./monitoring/health-checker.js";
 
 const config = loadConfig();
 const vectorStore = createVectorStore(config);
@@ -59,6 +67,8 @@ app.post("/discover", async (c) => {
     min_reputation: body.min_reputation,
     max_price_wei: body.max_price_wei,
     top_k: body.top_k,
+    category: body.category,
+    tags: body.tags,
   };
 
   try {
@@ -80,11 +90,14 @@ app.get("/discover", async (c) => {
     return c.json({ error: "Missing query parameter: task" }, 400);
   }
 
+  const tagsParam = c.req.query("tags");
   const params = {
     task,
     min_reputation: Number(c.req.query("min_reputation")) || undefined,
     max_price_wei: c.req.query("max_price_wei") || undefined,
     top_k: Number(c.req.query("top_k")) || undefined,
+    category: c.req.query("category") || undefined,
+    tags: tagsParam ? tagsParam.split(",") : undefined,
   };
 
   try {
@@ -115,6 +128,10 @@ app.get("/agents", async (c) => {
         x402Support: r.metadata.x402Support,
         x402PriceWei: r.metadata.x402PriceWei,
         endpoints: r.metadata.endpoints,
+        category: r.metadata.category,
+        tags: r.metadata.tags,
+        healthStatus: r.metadata.healthStatus,
+        uptimePercent: r.metadata.uptimePercent,
       })),
     });
   } catch (err) {
@@ -268,10 +285,71 @@ app.get("/agent/:id", async (c) => {
       x402PriceWei: m.x402PriceWei,
       endpoints: m.endpoints,
       updatedAt: m.updatedAt,
+      category: m.category,
+      tags: m.tags,
+      healthStatus: m.healthStatus,
+      lastCheckedAt: m.lastCheckedAt,
+      uptimePercent: m.uptimePercent,
     });
   } catch (err) {
     console.error("[server] /agent/:id error:", err);
     return c.json({ error: "Lookup failed", detail: String(err) }, 500);
+  }
+});
+
+// ── GET /sync/status ─────────────────────────────────────────────────
+
+app.get("/sync/status", (c) => {
+  return c.json(getSyncProgress());
+});
+
+// ── GET /categories ─────────────────────────────────────────────────
+
+app.get("/categories", async (c) => {
+  try {
+    const categories = getAllCategories();
+    const dummyVector = new Array(1024).fill(0);
+    dummyVector[0] = 1;
+
+    const counts = await Promise.all(
+      categories.map(async (cat) => {
+        const results = await vectorStore.query(dummyVector, 10000, {
+          category: { $eq: cat },
+        });
+        return { name: cat, count: results.length };
+      }),
+    );
+
+    return c.json({ categories: counts.filter((c) => c.count > 0) });
+  } catch (err) {
+    console.error("[server] /categories error:", err);
+    return c.json({ error: "Failed to fetch categories", detail: String(err) }, 500);
+  }
+});
+
+// ── GET /agent/:id/health ───────────────────────────────────────────
+
+app.get("/agent/:id/health", (c) => {
+  const idParam = c.req.param("id");
+  const agentId = Number(idParam);
+
+  if (Number.isNaN(agentId) || agentId <= 0) {
+    return c.json({ error: "Invalid agent ID" }, 400);
+  }
+
+  const health = getAgentHealth(idParam);
+  return c.json(health);
+});
+
+// ── GET /agents/offline ─────────────────────────────────────────────
+
+app.get("/agents/offline", async (c) => {
+  try {
+    const offlineIds = getOfflineAgents();
+    return c.json({ count: offlineIds.length, agentIds: offlineIds });
+  } catch (err) {
+    console.error("[server] /agents/offline error:", err);
+    return c.json({ error: "Failed to get offline agents", detail: String(err) }, 500);
   }
 });
 
@@ -294,11 +372,24 @@ serve({ fetch: app.fetch, port: PORT, hostname: "0.0.0.0" }, () => {
     POST /register  { name, ... }        — Register agent on-chain + index
     POST /handoff   { agentId, task }    — Delegate task to agent (x402)
     POST /embed     { text }             — Test embedding generation
+    GET  /sync/status                    — Bulk sync progress
+    GET  /categories                     — Agent categories with counts
+    GET  /agent/:id/health               — Single agent health status
+    GET  /agents/offline                 — List offline agents
   `);
+
+  if (config.bulkSyncOnStartup) {
+    runBulkSync(viemClient, config, vectorStore).catch((err) =>
+      console.error("[concierge] Bulk sync error:", err),
+    );
+  }
+
+  startHealthChecker(config, vectorStore);
 });
 
 process.on("SIGINT", () => {
   console.log("\n[concierge] Shutting down...");
   listener.unwatch();
+  stopHealthChecker();
   process.exit(0);
 });

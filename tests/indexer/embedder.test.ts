@@ -29,6 +29,10 @@ const mockConfig: ConciergeConfig = {
   reputationRegistry: "0x8004BAa17C55a88189AE136b182e5fdA19dE9b63",
   serverPrivateKey: null,
   pinataJwt: null,
+  bulkSyncOnStartup: false,
+  bulkSyncConcurrency: 10,
+  healthCheckEnabled: false,
+  healthCheckIntervalMs: 300000,
 };
 
 describe("embedder", () => {

@@ -9,6 +9,10 @@ export interface DiscoveredAgent {
   priceWei: string | null;
   endpoint: string;
   x402Supported: boolean;
+  category: string;
+  tags: string[];
+  healthStatus: string;
+  uptimePercent: number;
 }
 
 export interface DiscoveryResult {

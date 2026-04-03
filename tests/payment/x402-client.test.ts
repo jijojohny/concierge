@@ -16,6 +16,10 @@ const mockConfig: ConciergeConfig = {
   reputationRegistry: "0x8004BAa17C55a88189AE136b182e5fdA19dE9b63",
   serverPrivateKey: "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80",
   pinataJwt: null,
+  bulkSyncOnStartup: false,
+  bulkSyncConcurrency: 10,
+  healthCheckEnabled: false,
+  healthCheckIntervalMs: 300000,
 };
 
 vi.mock("../../src/payment/wallet.js", () => ({

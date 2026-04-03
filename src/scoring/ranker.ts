@@ -30,12 +30,15 @@ export function rankCandidates(
   }, 0n);
 
   const scored = candidates.map((candidate, i) => {
+    const isOffline = candidate.metadata.healthStatus === "offline";
+
     const semanticNorm = candidate.similarityScore * 100;
     const reputationNorm = candidate.reputationScore;
     const priceNorm = normalizePriceForScoring(prices[i], maxPriceWei);
 
-    const compositeScore =
-      w1 * semanticNorm + w2 * reputationNorm - w3 * priceNorm;
+    const compositeScore = isOffline
+      ? 0
+      : w1 * semanticNorm + w2 * reputationNorm - w3 * priceNorm;
 
     const primaryEndpoint =
       candidate.metadata.endpoints[0] ?? "";
@@ -51,6 +54,10 @@ export function rankCandidates(
       priceWei: candidate.metadata.x402PriceWei,
       endpoint: primaryEndpoint,
       x402Supported: candidate.metadata.x402Support,
+      category: candidate.metadata.category ?? "general",
+      tags: candidate.metadata.tags ?? [],
+      healthStatus: candidate.metadata.healthStatus ?? "unknown",
+      uptimePercent: candidate.metadata.uptimePercent ?? 0,
     } satisfies DiscoveredAgent;
   });
 

@@ -34,6 +34,17 @@ export const DiscoverAgentParams = Type.Object({
       maximum: 10,
     }),
   ),
+  category: Type.Optional(
+    Type.String({
+      description:
+        "Filter by agent category (security, defi, translation, data, infrastructure, nft, governance, general)",
+    }),
+  ),
+  tags: Type.Optional(
+    Type.Array(Type.String(), {
+      description: "Filter by tags (agents must match at least one tag)",
+    }),
+  ),
 });
 
 export type DiscoverAgentInput = Static<typeof DiscoverAgentParams>;
@@ -54,9 +65,18 @@ export async function executeDiscoverAgent(
 
   const queryEmbedding = await generateEmbedding(params.task, config);
 
+  const filter: Record<string, unknown> = {};
+  if (params.category) {
+    filter.category = { $eq: params.category };
+  }
+  if (params.tags && params.tags.length > 0) {
+    filter.tags = { $in: params.tags };
+  }
+
   const searchResults = await vectorStore.query(
     queryEmbedding,
     SEARCH_POOL_SIZE,
+    Object.keys(filter).length > 0 ? filter : undefined,
   );
 
   const candidates: RankerCandidate[] = [];

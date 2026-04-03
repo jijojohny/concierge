@@ -31,6 +31,10 @@ const mockConfig: ConciergeConfig = {
   reputationRegistry: "0x8004BAa17C55a88189AE136b182e5fdA19dE9b63",
   serverPrivateKey: "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80",
   pinataJwt: null,
+  bulkSyncOnStartup: false,
+  bulkSyncConcurrency: 10,
+  healthCheckEnabled: false,
+  healthCheckIntervalMs: 300000,
 };
 
 function makeMetadata(overrides: Partial<AgentVectorMetadata> = {}): AgentVectorMetadata {
@@ -43,6 +47,11 @@ function makeMetadata(overrides: Partial<AgentVectorMetadata> = {}): AgentVector
     x402PriceWei: "2000000000000000",
     endpoints: ["https://agent.example.com/api"],
     updatedAt: 1700000000,
+    category: "general",
+    tags: [],
+    healthStatus: "unknown",
+    lastCheckedAt: 0,
+    uptimePercent: 0,
     ...overrides,
   };
 }

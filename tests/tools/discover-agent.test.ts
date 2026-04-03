@@ -34,6 +34,10 @@ const mockConfig: ConciergeConfig = {
   reputationRegistry: "0x8004BAa17C55a88189AE136b182e5fdA19dE9b63",
   serverPrivateKey: null,
   pinataJwt: null,
+  bulkSyncOnStartup: false,
+  bulkSyncConcurrency: 10,
+  healthCheckEnabled: false,
+  healthCheckIntervalMs: 300000,
 };
 
 function makeMetadata(overrides: Partial<AgentVectorMetadata> = {}): AgentVectorMetadata {
@@ -46,6 +50,11 @@ function makeMetadata(overrides: Partial<AgentVectorMetadata> = {}): AgentVector
     x402PriceWei: null,
     endpoints: ["https://example.com/api"],
     updatedAt: 1700000000,
+    category: "general",
+    tags: [],
+    healthStatus: "unknown",
+    lastCheckedAt: 0,
+    uptimePercent: 0,
     ...overrides,
   };
 }
@@ -173,6 +182,10 @@ describe("formatDiscoveryResponse", () => {
           priceWei: "2000000000000000",
           endpoint: "https://stylusguard.ai/audit",
           x402Supported: true,
+          category: "security",
+          tags: ["audit"],
+          healthStatus: "online",
+          uptimePercent: 99.5,
         },
       ],
       query: "Stylus contract audit",

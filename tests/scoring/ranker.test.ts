@@ -18,6 +18,10 @@ const mockConfig: ConciergeConfig = {
   reputationRegistry: "0x8004BAa17C55a88189AE136b182e5fdA19dE9b63",
   serverPrivateKey: null,
   pinataJwt: null,
+  bulkSyncOnStartup: false,
+  bulkSyncConcurrency: 10,
+  healthCheckEnabled: false,
+  healthCheckIntervalMs: 300000,
 };
 
 function makeCandidate(
@@ -37,6 +41,11 @@ function makeCandidate(
       x402PriceWei: null,
       endpoints: ["https://example.com"],
       updatedAt: 1700000000,
+      category: "general",
+      tags: [],
+      healthStatus: "unknown",
+      lastCheckedAt: 0,
+      uptimePercent: 0,
       ...metaOverrides,
     },
     similarityScore: similarity,
@@ -108,6 +117,45 @@ describe("ranker", () => {
     expect(result).toHaveLength(1);
     expect(result[0].priceWei).toBeNull();
     expect(result[0].x402Supported).toBe(false);
+  });
+
+  it("should give offline agents a score of 0", () => {
+    const online = makeCandidate({
+      agentId: 1,
+      name: "Online",
+      similarity: 0.8,
+      reputation: 80,
+      healthStatus: "online",
+    });
+    const offline = makeCandidate({
+      agentId: 2,
+      name: "Offline",
+      similarity: 0.95,
+      reputation: 95,
+      healthStatus: "offline",
+    });
+
+    const result = rankCandidates([offline, online], mockConfig, 2);
+    expect(result[0].name).toBe("Online");
+    expect(result[1].name).toBe("Offline");
+    expect(result[1].compositeScore).toBe(0);
+  });
+
+  it("should include category, tags, healthStatus, and uptimePercent", () => {
+    const candidate = makeCandidate({
+      agentId: 1,
+      similarity: 0.9,
+      reputation: 80,
+      category: "security",
+      tags: ["audit"],
+      healthStatus: "online",
+      uptimePercent: 99.5,
+    });
+    const result = rankCandidates([candidate], mockConfig, 1);
+    expect(result[0].category).toBe("security");
+    expect(result[0].tags).toEqual(["audit"]);
+    expect(result[0].healthStatus).toBe("online");
+    expect(result[0].uptimePercent).toBe(99.5);
   });
 
   it("should produce correct composite score values", () => {

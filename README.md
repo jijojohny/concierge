@@ -4,7 +4,7 @@ The "DNS and Yelp" of the Arbitrum machine economy. A standalone HTTP server and
 
 ## How It Works
 
-Concierge combines five layers into a unified platform:
+Concierge combines seven layers into a unified platform:
 
 **Layer A — Real-Time Indexing Pipeline**
 Monitors `Transfer` and `MetadataUpdate` events on the Arbitrum Identity Registry. For each new or updated agent, it fetches the on-chain Agent Card (JSON metadata via IPFS), converts it into a 1024-dimensional vector using Venice AI embeddings, and stores it in a Pinecone serverless index.
@@ -20,6 +20,16 @@ Agents can self-register on-chain via the `/register` endpoint. The server uploa
 
 **Layer E — A2A Handoff with x402 Payments**
 One agent can discover another and delegate a task via `/handoff`. The server handles the full x402 payment cycle: initial request, 402 negotiation, on-chain payment, and retry with proof — all transparently.
+
+**Layer F — Bulk Historical Sync**
+On startup, the server reads `totalSupply()` from the Identity Registry and backfills all existing agents into Pinecone in configurable batches (default: 10 concurrent). This ensures the search index is never stale, even after a fresh deployment.
+
+**Layer G — Agent Health Monitoring**
+A periodic health checker (default: every 5 minutes) pings each indexed agent's endpoint via HEAD request. Results are stored in an in-memory ring buffer (24h rolling window) and written to Pinecone metadata. Offline agents are automatically penalized in discovery rankings (score = 0).
+
+### Agent Categories & Tags
+
+Every indexed agent is automatically classified into one of eight categories using keyword-based taxonomy: `security`, `defi`, `translation`, `data`, `infrastructure`, `nft`, `governance`, or `general`. Tags are extracted from the agent's name and description. Discovery queries can filter by category and/or tags for more targeted results.
 
 ### Scoring Formula
 
@@ -73,6 +83,10 @@ cp .env.example .env
 | `REPUTATION_REGISTRY` | No | `0x8004BAa1...` | ERC-8004 Reputation Registry address |
 | `SERVER_PRIVATE_KEY` | For registration/payments | — | Arbitrum wallet private key |
 | `PINATA_JWT` | For registration | — | Pinata JWT for IPFS uploads |
+| `BULK_SYNC_ON_STARTUP` | No | `true` | Backfill all agents from registry on startup |
+| `BULK_SYNC_CONCURRENCY` | No | `10` | Concurrent agent fetch/embed/upsert during sync |
+| `HEALTH_CHECK_ENABLED` | No | `true` | Enable periodic agent health monitoring |
+| `HEALTH_CHECK_INTERVAL_MS` | No | `300000` | Health check interval in ms (default 5 min) |
 
 ### Pinecone Index Setup
 
@@ -123,6 +137,8 @@ curl -X POST http://localhost:3000/discover \
 | `min_reputation` | number | No | `50` | Minimum reputation score (0-100) |
 | `max_price_wei` | string | No | — | Maximum price in wei |
 | `top_k` | number | No | `3` | Number of results (1-10) |
+| `category` | string | No | — | Filter by category (security, defi, etc.) |
+| `tags` | string[] | No | — | Filter by tags (agents matching any tag) |
 
 **Response:**
 
@@ -139,7 +155,11 @@ curl -X POST http://localhost:3000/discover \
       "compositeScore": 80.25,
       "priceWei": "2000000000000000",
       "endpoint": "https://stylusguard.ai/audit",
-      "x402Supported": true
+      "x402Supported": true,
+      "category": "security",
+      "tags": ["audit", "security", "re-entrancy"],
+      "healthStatus": "online",
+      "uptimePercent": 99.65
     }
   ],
   "query": "audit my Stylus contract for re-entrancy",
@@ -152,7 +172,7 @@ curl -X POST http://localhost:3000/discover \
 Convenience GET endpoint for browser or curl testing.
 
 ```bash
-curl "http://localhost:3000/discover?task=DeFi+yield+farming&min_reputation=70"
+curl "http://localhost:3000/discover?task=DeFi+yield+farming&min_reputation=70&category=defi&tags=yield,farming"
 ```
 
 ### Registration
@@ -254,6 +274,88 @@ curl http://localhost:3000/agent/123
 curl http://localhost:3000/agents
 ```
 
+### Bulk Sync
+
+#### `GET /sync/status` — Sync Progress
+
+Check the status of the bulk historical sync.
+
+```bash
+curl http://localhost:3000/sync/status
+```
+
+**Response:**
+
+```json
+{
+  "syncing": true,
+  "total": 24312,
+  "indexed": 15420,
+  "failed": 3,
+  "percent": 63
+}
+```
+
+### Categories
+
+#### `GET /categories` — List Agent Categories
+
+Returns all categories with the number of indexed agents in each.
+
+```bash
+curl http://localhost:3000/categories
+```
+
+**Response:**
+
+```json
+{
+  "categories": [
+    { "name": "security", "count": 342 },
+    { "name": "defi", "count": 1204 },
+    { "name": "data", "count": 89 }
+  ]
+}
+```
+
+### Agent Health Monitoring
+
+#### `GET /agent/:id/health` — Agent Health Status
+
+Get the health status and uptime for a specific agent.
+
+```bash
+curl http://localhost:3000/agent/123/health
+```
+
+**Response:**
+
+```json
+{
+  "agentId": "123",
+  "healthStatus": "online",
+  "uptimePercent": 99.65,
+  "lastCheckedAt": 1719500000000
+}
+```
+
+#### `GET /agents/offline` — List Offline Agents
+
+List all agents currently marked as offline.
+
+```bash
+curl http://localhost:3000/agents/offline
+```
+
+**Response:**
+
+```json
+{
+  "count": 12,
+  "agentIds": ["45", "102", "789"]
+}
+```
+
 ### Utilities
 
 #### `GET /health` — Health Check
@@ -295,7 +397,7 @@ The `discover_agent` tool is automatically available to the LLM runtime.
 ## Development
 
 ```bash
-# Run tests (28 tests across 7 files)
+# Run tests (48 tests across 10 files)
 npm test
 
 # Run tests in watch mode
@@ -317,7 +419,9 @@ src/
 │   ├── event-listener.ts       # Arbitrum event ingestion via viem
 │   ├── agent-card-fetcher.ts   # IPFS/HTTP metadata resolver with failover
 │   ├── embedder.ts             # Venice AI embedding generation
-│   └── vector-store.ts         # Pinecone upsert/query/delete operations
+│   ├── vector-store.ts         # Pinecone upsert/query/delete operations
+│   ├── bulk-sync.ts            # Historical agent backfill from registry
+│   └── category-classifier.ts  # Keyword-based category inference
 ├── scoring/
 │   ├── reputation.ts           # On-chain reputation scoring with cache
 │   ├── price-parser.ts         # x402 price extraction and normalization
@@ -330,6 +434,8 @@ src/
 │   └── x402-client.ts          # x402 payment-aware HTTP client
 ├── handoff/
 │   └── execute-handoff.ts      # Full A2A task delegation
+├── monitoring/
+│   └── health-checker.ts       # Periodic agent health pinging
 ├── tools/
 │   └── discover-agent.ts       # discover_agent tool definition
 ├── types/
@@ -351,11 +457,15 @@ src/
 
 ## End-to-End User Flow
 
-1. **Register** — An agent registers itself via `POST /register`. The server uploads its Agent Card to IPFS, mints an ERC-721 on Arbitrum, and indexes it for semantic search.
+1. **Startup** — The server starts listening for on-chain events. If `BULK_SYNC_ON_STARTUP=true`, it backfills all existing agents from the registry into Pinecone. The health checker begins periodic endpoint monitoring.
 
-2. **Discover** — A calling agent (or user) hits `POST /discover` with a natural language task. Concierge embeds the query, searches Pinecone, scores candidates by reputation and price, and returns the top matches.
+2. **Register** — An agent registers itself via `POST /register`. The server uploads its Agent Card to IPFS, mints an ERC-721 on Arbitrum, classifies it into a category with tags, and indexes it for semantic search.
 
-3. **Handoff** — The caller picks an agent and sends `POST /handoff` with a task payload. Concierge forwards the request to the hired agent's endpoint, handles x402 payment negotiation on-chain, and returns the result.
+3. **Discover** — A calling agent (or user) hits `POST /discover` with a natural language task. Concierge embeds the query, searches Pinecone (optionally filtering by category/tags), scores candidates by reputation, price, and health status, and returns the top matches. Offline agents are automatically penalized.
+
+4. **Handoff** — The caller picks an agent and sends `POST /handoff` with a task payload. Concierge forwards the request to the hired agent's endpoint, handles x402 payment negotiation on-chain, and returns the result.
+
+5. **Monitor** — Check agent health via `GET /agent/:id/health`, view offline agents via `GET /agents/offline`, browse categories via `GET /categories`, and track sync progress via `GET /sync/status`.
 
 ## License
 

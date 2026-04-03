@@ -15,6 +15,10 @@ export interface ConciergeConfig {
   reputationRegistry: Address;
   serverPrivateKey: Hex | null;
   pinataJwt: string | null;
+  bulkSyncOnStartup: boolean;
+  bulkSyncConcurrency: number;
+  healthCheckEnabled: boolean;
+  healthCheckIntervalMs: number;
 }
 
 const DEFAULTS = {
@@ -84,5 +88,10 @@ export function loadConfig(): ConciergeConfig {
     ) as Address),
     serverPrivateKey: (process.env.SERVER_PRIVATE_KEY as Hex) || null,
     pinataJwt: process.env.PINATA_JWT || null,
+    bulkSyncOnStartup: process.env.BULK_SYNC_ON_STARTUP !== "false",
+    bulkSyncConcurrency: Number(process.env.BULK_SYNC_CONCURRENCY) || 10,
+    healthCheckEnabled: process.env.HEALTH_CHECK_ENABLED !== "false",
+    healthCheckIntervalMs:
+      Number(process.env.HEALTH_CHECK_INTERVAL_MS) || 300_000,
   };
 }

@@ -7,4 +7,9 @@ export interface AgentVectorMetadata {
   x402PriceWei: string | null;
   endpoints: string[];
   updatedAt: number;
+  category: string;
+  tags: string[];
+  healthStatus: string;
+  lastCheckedAt: number;
+  uptimePercent: number;
 }

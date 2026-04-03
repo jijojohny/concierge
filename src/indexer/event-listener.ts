@@ -12,13 +12,14 @@ import { fetchAgentCard } from "./agent-card-fetcher.js";
 import { generateEmbedding } from "./embedder.js";
 import { type VectorStore } from "./vector-store.js";
 import { buildTextCorpus } from "../types/agent-card.js";
+import { classifyAgent } from "./category-classifier.js";
 
 export interface EventListenerHandle {
   unwatch: () => void;
   client: PublicClient;
 }
 
-async function indexAgent(
+export async function indexAgent(
   agentId: bigint,
   wallet: string,
   client: PublicClient,
@@ -36,6 +37,7 @@ async function indexAgent(
     const embedding = await generateEmbedding(corpus, config);
 
     const x402Endpoint = card.endpoints.find((e) => e.x402?.enabled);
+    const { category, tags } = classifyAgent(card.name, card.description);
 
     await vectorStore.upsert({
       id: agentId.toString(),
@@ -49,6 +51,11 @@ async function indexAgent(
         x402PriceWei: x402Endpoint?.x402?.priceWei ?? null,
         endpoints: card.endpoints.map((e) => e.url),
         updatedAt: Math.floor(Date.now() / 1000),
+        category,
+        tags,
+        healthStatus: "unknown",
+        lastCheckedAt: 0,
+        uptimePercent: 0,
       },
     });
 
