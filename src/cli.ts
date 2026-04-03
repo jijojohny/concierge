@@ -73,6 +73,11 @@ async function cmdSeed() {
       x402PriceWei: agent.x402PriceWei,
       endpoints: [`https://${agent.name.toLowerCase().replace(/\s+/g, "")}.example.com/api`],
       updatedAt: Math.floor(Date.now() / 1000),
+      category: "general",
+      tags: [],
+      healthStatus: "unknown",
+      lastCheckedAt: 0,
+      uptimePercent: 0,
     };
 
     await vectorStore.upsert({ id: agentId.toString(), values: embedding, metadata });

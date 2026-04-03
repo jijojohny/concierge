@@ -56,6 +56,11 @@ function makeMetadata(overrides: Partial<AgentVectorMetadata> = {}): AgentVector
     x402PriceWei: null,
     endpoints: ["https://example.com/api"],
     updatedAt: 1700000000,
+    category: "general",
+    tags: [],
+    healthStatus: "unknown",
+    lastCheckedAt: 0,
+    uptimePercent: 0,
     ...overrides,
   };
 }

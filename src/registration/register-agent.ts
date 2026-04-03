@@ -8,6 +8,7 @@ import { getWalletClient, getWalletAddress } from "../payment/wallet.js";
 import { generateEmbedding } from "../indexer/embedder.js";
 import type { VectorStore } from "../indexer/vector-store.js";
 import type { AgentVectorMetadata } from "../types/pinecone-metadata.js";
+import { classifyAgent } from "../indexer/category-classifier.js";
 
 export interface RegisterRequest {
   name: string;
@@ -100,6 +101,7 @@ export async function registerAgent(
     const embedding = await generateEmbedding(corpus, config);
 
     const x402Endpoint = card.endpoints.find((e) => e.x402?.enabled);
+    const { category, tags } = classifyAgent(card.name, card.description);
     const metadata: AgentVectorMetadata = {
       agentId,
       wallet: walletAddress,
@@ -109,6 +111,11 @@ export async function registerAgent(
       x402PriceWei: x402Endpoint?.x402?.priceWei ?? null,
       endpoints: card.endpoints.map((e) => e.url),
       updatedAt: Math.floor(Date.now() / 1000),
+      category,
+      tags,
+      healthStatus: "unknown",
+      lastCheckedAt: 0,
+      uptimePercent: 0,
     };
 
     await vectorStore.upsert({
